@@ -1,0 +1,17 @@
+# render.yaml — Cấu hình deploy tự động lên Render.com
+services:
+  - type: web
+    name: smarthome-iot
+    env: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 3000
+      # Các biến còn lại điền trong Render Dashboard
+      # JWT_SECRET, SESSION_SECRET, GMAIL_USER, GMAIL_APP_PASSWORD,
+      # GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, MQTT_HOST, ESP32_API_KEY

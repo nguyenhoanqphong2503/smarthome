@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1.0">
+  <title>Smart Home — Người dùng</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <style>
+    .topbar {
+      background:var(--bg1);border-bottom:1px solid var(--border);
+      padding:12px 18px;display:flex;align-items:center;justify-content:space-between;
+      position:sticky;top:0;z-index:10;
+    }
+    .logo-wrap { display:flex;align-items:center;gap:10px; }
+    .logo-icon { width:36px;height:36px;background:linear-gradient(135deg,#1d72e8,#7c3aed);border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:18px; }
+
+    .content { padding:18px;max-width:860px;margin:0 auto; }
+
+    .perm-banner {
+      display:flex;align-items:flex-start;gap:10px;
+      background:rgba(77,158,247,.08);border:1px solid rgba(77,158,247,.2);
+      border-radius:var(--radius-lg);padding:12px 14px;margin-bottom:18px;font-size:13px;
+    }
+
+    .room-tabs { display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:16px; }
+    .room-tab {
+      display:flex;align-items:center;gap:6px;padding:6px 14px;
+      border-radius:20px;border:1px solid var(--border);background:transparent;
+      color:var(--text2);font-family:var(--font-body);font-size:12px;cursor:pointer;
+      transition:all .2s;white-space:nowrap;flex-shrink:0;
+    }
+    .room-tab:hover { border-color:var(--border2);color:var(--text); }
+    .room-tab.active { background:rgba(77,158,247,.12);border-color:rgba(77,158,247,.4);color:var(--blue); }
+
+    .sens-row { display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin-bottom:18px; }
+    .sens-chip { background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:11px;text-align:center; }
+    .sens-chip-ico { font-size:20px;margin-bottom:3px; }
+    .sens-chip-val { font-family:var(--font-mono);font-size:17px;font-weight:500; }
+    .sens-chip-lbl { font-size:10px;color:var(--text3);margin-top:2px; }
+
+    .dev-list { display:flex;flex-direction:column;gap:8px; }
+    .dev-row {
+      background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);
+      padding:13px 15px;display:flex;align-items:center;gap:12px;transition:all .2s;
+    }
+    .dev-row:hover { border-color:var(--border2); }
+    .dev-row.on   { border-color:rgba(52,211,153,.3);background:rgba(52,211,153,.03); }
+    .dev-row.locked { opacity:.5;cursor:not-allowed; }
+    .dev-row-ico  { font-size:24px;flex-shrink:0; }
+    .dev-row-info { flex:1;min-width:0; }
+    .dev-row-name { font-size:13px;font-weight:500; }
+    .dev-row-meta { font-size:11px;color:var(--text2);margin-top:2px; }
+
+    /* Profile panel */
+    .prof-panel { background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);padding:18px;margin-top:20px; }
+    .pw-bars { display:flex;gap:3px;margin-top:5px; }
+    .pw-bar  { flex:1;height:2px;border-radius:1px;background:var(--bg4);transition:background .3s; }
+  </style>
+</head>
+<body>
+<div id="toast-container"></div>
+
+<div class="topbar">
+  <div class="logo-wrap">
+    <div class="logo-icon">🏠</div>
+    <div>
+      <div style="font-family:var(--font-display);font-size:13px;font-weight:700">Smart Home</div>
+      <div style="font-size:10px;color:var(--text3)">Bảng điều khiển</div>
+    </div>
+  </div>
+  <div class="flex center gap-10">
+    <div class="flex center gap-6"><div class="dot-pulse dot-green" id="ws-status"></div><span style="font-size:11px;color:var(--text2)" id="clock"></span></div>
+    <div style="width:30px;height:30px;border-radius:7px;background:linear-gradient(135deg,#1d72e8,#22d3ee);display:flex;align-items:center;justify-content:center;font-size:13px;overflow:hidden" id="user-ava">?</div>
+    <div>
+      <div style="font-size:12px;font-weight:500" id="user-name">...</div>
+      <span class="badge badge-blue" style="font-size:9px">user</span>
+    </div>
+    <button class="btn btn-sm" onclick="showSection('profile')">👤</button>
+    <button class="btn btn-sm btn-danger" onclick="logout()">🚪</button>
+  </div>
+</div>
+
+<div class="content">
+  <!-- Control section -->
+  <div id="section-control">
+    <div class="perm-banner">
+      <span style="font-size:18px">ℹ️</span>
+      <div>Bạn có thể điều khiển <strong>đèn</strong> và <strong>quạt</strong>.
+        Thiết bị khác (điều hòa, khóa, camera) yêu cầu quyền <strong>Admin</strong>.</div>
+    </div>
+
+    <div class="room-tabs" id="room-tabs"></div>
+
+    <div class="section-label">Cảm biến — <span id="room-label" style="color:var(--blue)">Phòng khách</span></div>
+    <div class="sens-row" id="sens-row"></div>
+
+    <div class="section-label">Thiết bị</div>
+    <div class="dev-list" id="dev-list"></div>
+  </div>
+
+  <!-- Profile section -->
+  <div id="section-profile" style="display:none">
+    <button class="btn mb-16" onclick="showSection('control')">← Quay lại</button>
+    <div class="grid-2" style="align-items:start;gap:14px">
+      <div class="card">
+        <div class="section-label">Thông tin tài khoản</div>
+        <div style="text-align:center;padding:12px 0 16px">
+          <div style="width:56px;height:56px;border-radius:14px;background:linear-gradient(135deg,#1d72e8,#22d3ee);display:flex;align-items:center;justify-content:center;font-size:24px;margin:0 auto 10px;overflow:hidden" id="p-ava">?</div>
+          <div style="font-size:1rem;font-weight:700;font-family:var(--font-display)" id="p-name">...</div>
+          <div style="font-size:12px;color:var(--text2)" id="p-email">...</div>
+        </div>
+        <div style="font-size:13px">
+          <div class="flex between" style="padding:8px 0;border-bottom:1px solid var(--border)"><span style="color:var(--text2)">Đăng nhập qua</span><span id="p-provider">...</span></div>
+          <div class="flex between" style="padding:8px 0"><span style="color:var(--text2)">Tham gia</span><span id="p-created">...</span></div>
+        </div>
+        <div class="mt-12">
+          <label class="form-label">Cập nhật tên</label>
+          <div class="flex gap-8">
+            <input class="input" id="p-new-name" placeholder="Tên mới">
+            <button class="btn btn-primary btn-sm" onclick="updateName()">Lưu</button>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="section-label">Đổi mật khẩu</div>
+        <div id="p-google-warn" class="msg-box msg-info" style="display:none;margin-bottom:12px">ℹ️ Tài khoản Google không dùng mật khẩu.</div>
+        <div id="p-pw-form">
+          <div class="form-group">
+            <label class="form-label">Mật khẩu hiện tại</label>
+            <div class="input-group"><span class="input-icon">🔒</span>
+              <input class="input" type="password" id="p-cur" placeholder="••••••••">
+              <button class="input-toggle" onclick="togglePw('p-cur',this)" type="button">👁</button>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Mật khẩu mới</label>
+            <div class="input-group"><span class="input-icon">🔑</span>
+              <input class="input" type="password" id="p-new" placeholder="Tối thiểu 8 ký tự" oninput="chkPw(this.value)">
+              <button class="input-toggle" onclick="togglePw('p-new',this)" type="button">👁</button>
+            </div>
+            <div class="pw-bars"><div class="pw-bar" id="pb1"></div><div class="pw-bar" id="pb2"></div><div class="pw-bar" id="pb3"></div><div class="pw-bar" id="pb4"></div></div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Xác nhận mật khẩu mới</label>
+            <div class="input-group"><span class="input-icon">🔑</span>
+              <input class="input" type="password" id="p-cf" placeholder="Nhập lại">
+            </div>
+          </div>
+          <button class="btn btn-primary btn-full" onclick="changePw()">🔐 Đổi mật khẩu</button>
+          <div class="msg-box msg-error" id="p-err" style="margin-top:8px"></div>
+          <div class="msg-box msg-success" id="p-ok" style="margin-top:8px"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="/js/utils.js"></script>
+<script>
+let CU=null, devices={}, sensors={}, activeRoom='living';
+const ROOMS={
+  living: {name:'Phòng khách',icon:'🛋'},
+  bedroom:{name:'Phòng ngủ',  icon:'🛏'},
+  kitchen:{name:'Phòng bếp',  icon:'🍳'},
+  garden: {name:'Sân vườn',   icon:'🌿'},
+  garage: {name:'Garage',     icon:'🚗'},
+};
+
+async function init() {
+  CU=await checkAuth();
+  if(!CU) return;
+  if(CU.role==='admin'){ window.location.href='/dashboard.html'; return; }
+  document.getElementById('user-name').textContent=CU.name;
+  if(CU.avatar) document.getElementById('user-ava').innerHTML=`<img src="${CU.avatar}" style="width:100%;height:100%;object-fit:cover">`;
+  else document.getElementById('user-ava').textContent=CU.name[0].toUpperCase();
+  setInterval(()=>document.getElementById('clock').textContent=new Date().toLocaleTimeString('vi-VN'),1000);
+  await Promise.all([loadDevices(),loadSensors()]);
+  renderRoomTabs(); renderSens(); renderDevs();
+  new WSManager(onWS);
+}
+
+async function loadDevices(){ const d=await api('GET','/api/devices'); devices={}; d.devices.forEach(x=>devices[x.id]=x); }
+async function loadSensors(){ const d=await api('GET','/api/devices/sensors'); sensors=d.sensors; }
+
+function onWS(msg){
+  if(msg.type==='INIT'){
+    msg.devices.filter(d=>['light','fan'].includes(d.type)).forEach(d=>devices[d.id]=d);
+    sensors=msg.sensors; renderSens(); renderDevs();
+  }
+  if(msg.type==='DEVICE_UPDATE'&&devices[msg.device.id]){
+    devices[msg.device.id]={...devices[msg.device.id],...msg.device}; renderDevs();
+  }
+  if(msg.type==='SENSOR_UPDATE'){ sensors=msg.sensors; renderSens(); }
+}
+
+function renderRoomTabs(){
+  const el=document.getElementById('room-tabs'); if(!el) return;
+  el.innerHTML=Object.entries(ROOMS).map(([k,m])=>
+    `<button class="room-tab ${k===activeRoom?'active':''}" onclick="selRoom('${k}',this)">${m.icon} ${m.name}</button>`
+  ).join('');
+}
+
+function selRoom(k,btn){
+  activeRoom=k;
+  document.querySelectorAll('.room-tab').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('room-label').textContent=ROOMS[k].name;
+  renderSens(); renderDevs();
+}
+
+function renderSens(){
+  const el=document.getElementById('sens-row'); if(!el) return;
+  const s=sensors[activeRoom]||{};
+  const chips=[
+    {i:'🌡',v:(s.temp??'--')+'°C',l:'Nhiệt độ',c:s.temp>35?'var(--red)':s.temp>30?'var(--yellow)':'var(--cyan)'},
+    {i:'💧',v:(s.humidity??'--')+'%',l:'Độ ẩm',c:'var(--blue)'},
+    {i:'💡',v:(s.light??s.uv??'--')+(s.uv?' UV':' lx'),l:'Ánh sáng',c:'var(--yellow)'},
+    ...(s.co2 ?[{i:'🌿',v:s.co2+'ppm',l:'CO₂',c:'var(--purple)'}]:[]),
+    ...(s.soil?[{i:'🌱',v:s.soil+'%',l:'Độ ẩm đất',c:'var(--green)'}]:[]),
+  ];
+  el.innerHTML=chips.map(c=>`<div class="sens-chip">
+    <div class="sens-chip-ico">${c.i}</div>
+    <div class="sens-chip-val" style="color:${c.c}">${c.v}</div>
+    <div class="sens-chip-lbl">${c.l}</div>
+  </div>`).join('');
+}
+
+function renderDevs(){
+  const el=document.getElementById('dev-list'); if(!el) return;
+  const allowed=['light','fan'];
+  const all=Object.values(devices).filter(d=>d.room===activeRoom);
+  const can=all.filter(d=>allowed.includes(d.type));
+  const lock=all.filter(d=>!allowed.includes(d.type));
+  if(!all.length){
+    el.innerHTML=`<div class="card" style="text-align:center;padding:28px;color:var(--text3)">Không có thiết bị ở ${ROOMS[activeRoom].name}</div>`;
+    return;
+  }
+  el.innerHTML=[
+    ...can.map(d=>buildRow(d,false)),
+    ...lock.map(d=>buildRow(d,true))
+  ].join('');
+}
+
+function buildRow(d,locked){
+  const on=d.state;
+  let meta=on?'<span style="color:var(--green)">● Đang bật</span>':'<span style="color:var(--text3)">● Tắt</span>';
+  if(!locked&&d.type==='light'&&on) meta+=` <span style="color:var(--yellow);margin-left:6px">· ${d.brightness||80}%</span>`;
+  if(!locked&&d.type==='fan'&&on)   meta+=` <span style="color:var(--cyan);margin-left:6px">· Tốc độ ${d.speed||1}/3</span>`;
+  return `<div class="dev-row ${on&&!locked?'on':''} ${locked?'locked':''}" ${locked?'':'onclick="togDev(\''+d.id+'\')"'}>
+    <div class="dev-row-ico">${d.icon}</div>
+    <div class="dev-row-info">
+      <div class="dev-row-name">${d.name}</div>
+      <div class="dev-row-meta">${meta}</div>
+    </div>
+    <div class="flex center gap-8">
+      ${locked?`<span style="font-size:11px;color:var(--text3)">🔒 Admin</span>`:`
+        <label class="toggle-wrap" onclick="event.stopPropagation()">
+          <input type="checkbox" ${on?'checked':''} onchange="togDev('${d.id}')">
+          <div class="toggle-track"></div>
+        </label>`}
+    </div>
+  </div>`;
+}
+
+async function togDev(id){
+  try {
+    const r=await api('POST','/api/devices/toggle',{id});
+    devices[id]=r.device; renderDevs();
+    toast(`${r.device.name}: ${r.device.state?'BẬT ✅':'TẮT'}`,r.device.state?'success':'info');
+  } catch(e){ toast(e.message,'error'); }
+}
+
+function showSection(s){
+  document.getElementById('section-control').style.display=s==='control'?'':'none';
+  document.getElementById('section-profile').style.display=s==='profile'?'':'none';
+  if(s==='profile') loadProfileData();
+}
+
+async function loadProfileData(){
+  try {
+    const d=await api('GET','/api/profile'); const u=d.user;
+    document.getElementById('p-name').textContent=u.name;
+    document.getElementById('p-email').textContent=u.email;
+    document.getElementById('p-provider').textContent=u.provider||'local';
+    document.getElementById('p-created').textContent=new Date(u.createdAt).toLocaleDateString('vi-VN');
+    document.getElementById('p-new-name').value=u.name;
+    if(u.avatar) document.getElementById('p-ava').innerHTML=`<img src="${u.avatar}" style="width:100%;height:100%;object-fit:cover;border-radius:14px">`;
+    else document.getElementById('p-ava').textContent=u.name[0].toUpperCase();
+    if(u.provider==='google'){
+      document.getElementById('p-google-warn').style.display='block';
+      document.getElementById('p-pw-form').style.opacity='.4';
+      document.getElementById('p-pw-form').style.pointerEvents='none';
+    }
+  } catch(e){ toast(e.message,'error'); }
+}
+
+async function updateName(){
+  const name=document.getElementById('p-new-name').value.trim();
+  try {
+    await api('PATCH','/api/profile/name',{name});
+    CU.name=name; document.getElementById('p-name').textContent=name;
+    document.getElementById('user-name').textContent=name;
+    toast('Đã cập nhật tên ✅','success');
+  } catch(e){ toast(e.message,'error'); }
+}
+
+async function changePw(){
+  const cur=document.getElementById('p-cur').value;
+  const nw =document.getElementById('p-new').value;
+  const cf =document.getElementById('p-cf').value;
+  const err=document.getElementById('p-err');
+  const ok =document.getElementById('p-ok');
+  err.style.display='none'; ok.style.display='none';
+  if(!cur||!nw||!cf){ err.textContent='❌ Vui lòng điền đầy đủ'; err.style.display='block'; return; }
+  if(nw!==cf){ err.textContent='❌ Mật khẩu không khớp'; err.style.display='block'; return; }
+  try {
+    const d=await api('POST','/api/profile/change-password',{currentPassword:cur,newPassword:nw});
+    ok.textContent='✅ '+d.message; ok.style.display='block';
+    ['p-cur','p-new','p-cf'].forEach(id=>document.getElementById(id).value='');
+    toast('Đổi mật khẩu thành công!','success');
+    setTimeout(logout,3000);
+  } catch(e){ err.textContent='❌ '+e.message; err.style.display='block'; }
+}
+
+function chkPw(pw){
+  let s=0; if(pw.length>=8) s++; if(/[A-Z]/.test(pw)) s++; if(/[0-9]/.test(pw)) s++; if(/[^A-Za-z0-9]/.test(pw)) s++;
+  const c=['','#f43f5e','#f97316','#fbbf24','#34d399'];
+  for(let i=1;i<=4;i++) document.getElementById(`pb${i}`).style.background=i<=s?c[s]:'var(--bg4)';
+}
+function togglePw(id,btn){ const el=document.getElementById(id); el.type=el.type==='password'?'text':'password'; btn.textContent=el.type==='password'?'👁':'🙈'; }
+
+init();
+</script>
+</body>
+</html>

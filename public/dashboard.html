@@ -1,0 +1,1089 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Smart Home — Admin Dashboard</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+  <style>
+    .app { display:flex; min-height:100vh; }
+
+    /* ─── Sidebar ─── */
+    .sidebar {
+      width:220px; flex-shrink:0;
+      background:var(--bg1); border-right:1px solid var(--border);
+      display:flex; flex-direction:column;
+      position:sticky; top:0; height:100vh; overflow-y:auto;
+    }
+    .sidebar-logo { padding:18px 14px; border-bottom:1px solid var(--border); display:flex; align-items:center; gap:10px; }
+    .logo-mark { width:38px;height:38px;background:linear-gradient(135deg,#1d72e8,#7c3aed);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0; }
+    .logo-text { font-family:var(--font-display);font-size:13px;font-weight:700; }
+    .logo-sub  { font-size:10px;color:var(--text3);font-family:var(--font-mono); }
+
+    .nav { flex:1; padding:10px 8px; display:flex; flex-direction:column; gap:1px; }
+    .nav-sec { font-size:10px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--text3);padding:10px 8px 3px; }
+    .nav-item {
+      display:flex;align-items:center;gap:9px;padding:8px 10px;
+      border-radius:7px;color:var(--text2);cursor:pointer;
+      transition:all .15s;font-size:13px;border:none;background:none;
+      width:100%;text-align:left;text-decoration:none;
+    }
+    .nav-item:hover  { background:rgba(255,255,255,.05); color:var(--text); }
+    .nav-item.active { background:rgba(77,158,247,.13); color:var(--blue); }
+    .nav-icon { font-size:15px; flex-shrink:0; }
+    .nav-badge { margin-left:auto;background:var(--red);color:#fff;font-size:9px;padding:1px 5px;border-radius:8px;font-weight:700; }
+
+    .sidebar-foot { padding:10px; border-top:1px solid var(--border); }
+    .user-chip { display:flex;align-items:center;gap:8px;padding:8px;border-radius:var(--radius);background:var(--glass); }
+    .ava { width:30px;height:30px;border-radius:7px;background:linear-gradient(135deg,#1d72e8,#7c3aed);display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0;overflow:hidden; }
+    .ava img { width:100%;height:100%;object-fit:cover; }
+
+    /* ─── Main ─── */
+    .main { flex:1; display:flex; flex-direction:column; min-width:0; }
+    .topbar {
+      background:var(--bg1);border-bottom:1px solid var(--border);
+      padding:11px 18px;display:flex;align-items:center;justify-content:space-between;gap:12px;
+      position:sticky;top:0;z-index:10;
+    }
+    .page-title { font-family:var(--font-display);font-size:1.05rem;font-weight:700; }
+    .content { flex:1;padding:18px;overflow-y:auto;background:var(--bg0); }
+    .page { display:none; }
+    .page.active { display:block; animation:fade-in .25s ease; }
+    @keyframes fade-in { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:none} }
+
+    /* ─── Stat cards ─── */
+    .stat-grid { display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px; }
+    .stat-card { background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:16px;position:relative;overflow:hidden;transition:border-color .2s; }
+    .stat-card:hover { border-color:var(--border2); }
+    .stat-card::before { content:'';position:absolute;top:0;left:0;right:0;height:2px; }
+    .stat-card.c-blue::before   { background:linear-gradient(90deg,#1d72e8,#22d3ee); }
+    .stat-card.c-green::before  { background:linear-gradient(90deg,#059669,#34d399); }
+    .stat-card.c-yellow::before { background:linear-gradient(90deg,#b45309,#fbbf24); }
+    .stat-card.c-purple::before { background:linear-gradient(90deg,#7c3aed,#a78bfa); }
+    .stat-icon { font-size:22px;margin-bottom:8px; }
+    .stat-label{ font-size:11px;color:var(--text2);text-transform:uppercase;letter-spacing:.06em; }
+    .stat-value{ font-family:var(--font-mono);font-size:24px;font-weight:500;margin-top:2px; }
+    .stat-unit { font-size:12px;color:var(--text2); }
+    .stat-sub  { font-size:11px;color:var(--text3);margin-top:4px; }
+
+    /* ─── Room cards ─── */
+    .rooms-row { display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:18px; }
+    .room-card { background:var(--bg2);border:1px solid var(--border);border-radius:13px;padding:13px;cursor:pointer;transition:all .2s; }
+    .room-card:hover  { border-color:var(--border2);transform:translateY(-2px); }
+    .room-card.active { border-color:rgba(77,158,247,.5);background:rgba(77,158,247,.05); }
+    .room-icon { font-size:26px;margin-bottom:6px; }
+    .room-name { font-family:var(--font-display);font-size:12px;font-weight:600; }
+    .room-temp { font-family:var(--font-mono);font-size:20px;margin:3px 0; }
+    .room-hum  { font-size:11px;color:var(--text2); }
+    .room-cnt  { margin-top:7px;font-size:10px;color:var(--text3);display:flex;align-items:center;gap:5px; }
+    .on-pill   { background:rgba(52,211,153,.15);color:var(--green);border-radius:4px;padding:1px 6px;font-size:10px; }
+
+    /* ─── Device tiles ─── */
+    .dev-panel { display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:10px; }
+    .dev-tile { background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius);padding:13px 12px;cursor:pointer;transition:all .2s;position:relative; }
+    .dev-tile:hover { border-color:var(--border2); }
+    .dev-tile.on { border-color:rgba(52,211,153,.4);background:rgba(52,211,153,.04); }
+    .dev-tile-ico { font-size:24px;margin-bottom:7px;display:block; }
+    .dev-tile-name{ font-size:12px;font-weight:500;margin-bottom:2px; }
+    .dev-tile-meta{ font-size:11px;color:var(--text2); }
+    .dev-tile-tog { position:absolute;top:9px;right:9px; }
+    .mini-slider-wrap { margin-top:8px; }
+    .mini-slider { width:100%;height:3px;background:var(--bg4);border-radius:2px;overflow:hidden; }
+    .mini-fill { height:100%;border-radius:2px;transition:width .4s; }
+
+    /* ─── AC control ─── */
+    .ac-ctrl { display:flex;align-items:center;gap:7px;margin-top:7px; }
+    .ac-btn { width:24px;height:24px;background:var(--bg4);border:1px solid var(--border2);border-radius:5px;color:var(--text);font-size:14px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:background .15s; }
+    .ac-btn:hover { background:var(--bg2); }
+    .ac-temp{ font-family:var(--font-mono);font-size:16px;font-weight:500;min-width:42px;text-align:center; }
+
+    /* ─── Sensor tiles ─── */
+    .sens-grid { display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px; }
+    .sens-tile { background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius);padding:12px; }
+    .sens-label{ font-size:11px;color:var(--text2);margin-bottom:4px; }
+    .sens-val  { font-family:var(--font-mono);font-size:19px;font-weight:500; }
+    .sens-bar  { height:3px;background:var(--bg4);border-radius:2px;overflow:hidden;margin-top:7px; }
+    .sens-fill { height:100%;border-radius:2px;transition:width .5s; }
+
+    /* ─── Chart ─── */
+    .chart-card { background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:16px; }
+    .chart-header { display:flex;justify-content:space-between;align-items:center;margin-bottom:14px; }
+    .chart-title  { font-family:var(--font-display);font-size:13px;font-weight:600; }
+    .chart-tabs   { display:flex;gap:4px; }
+    .chart-tab    { padding:4px 10px;border-radius:6px;border:1px solid var(--border);background:none;color:var(--text2);font-size:11px;cursor:pointer;transition:all .15s; }
+    .chart-tab.active { background:rgba(77,158,247,.15);color:var(--blue);border-color:rgba(77,158,247,.3); }
+
+    /* ─── Log ─── */
+    .log-item { display:flex;align-items:flex-start;gap:9px;padding:9px 0;border-bottom:1px solid var(--border);font-size:12px; }
+    .log-item:last-child { border:none; }
+    .log-dot  { width:7px;height:7px;border-radius:50%;flex-shrink:0;margin-top:4px; }
+    .log-time { color:var(--text3);font-family:var(--font-mono);font-size:11px;flex-shrink:0;min-width:52px; }
+    .log-msg  { flex:1;color:var(--text2); }
+    .log-user { color:var(--blue);font-weight:500; }
+
+    /* ─── Users table ─── */
+    table { width:100%;border-collapse:collapse;font-size:13px; }
+    th { text-align:left;padding:8px 12px;border-bottom:1px solid var(--border);font-size:11px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.05em; }
+    td { padding:9px 12px;border-bottom:1px solid var(--border);color:var(--text2); }
+    td:first-child { color:var(--text); }
+    tr:hover td { background:rgba(255,255,255,.02); }
+    tr:last-child td { border:none; }
+
+    /* ─── Automation ─── */
+    .rule-item { display:flex;align-items:flex-start;gap:12px;padding:13px;background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius);transition:border-color .2s;margin-bottom:8px; }
+    .rule-item:hover { border-color:var(--border2); }
+    .rule-item.on { border-color:rgba(52,211,153,.3); }
+    .rule-icon { font-size:22px;flex-shrink:0;margin-top:2px; }
+    .rule-info { flex:1;min-width:0; }
+    .rule-name { font-size:13px;font-weight:500;margin-bottom:3px; }
+    .rule-desc { font-size:11px;color:var(--text2);line-height:1.5; }
+    .rule-meta { font-size:10px;color:var(--text3);margin-top:4px; }
+
+    /* ─── Profile ─── */
+    .profile-section { max-width:520px; }
+    .field-row { display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid var(--border); }
+    .field-row:last-child { border:none; }
+    .field-label { font-size:13px;font-weight:500; }
+    .field-val   { font-size:13px;color:var(--text2); }
+
+    /* ─── Responsive ─── */
+    @media (max-width:1100px) {
+      .stat-grid { grid-template-columns:1fr 1fr; }
+      .rooms-row { grid-template-columns:repeat(3,1fr); }
+    }
+    @media (max-width:760px) {
+      .sidebar { display:none; }
+      .rooms-row { grid-template-columns:1fr 1fr; }
+      .stat-grid { grid-template-columns:1fr 1fr; }
+    }
+  </style>
+</head>
+<body>
+<div id="toast-container"></div>
+<div class="app">
+
+  <!-- ─── Sidebar ────────────────────────────────────────── -->
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-mark">🏠</div>
+      <div>
+        <div class="logo-text">Smart Home</div>
+        <div class="logo-sub">ESP32 · Admin</div>
+      </div>
+    </div>
+    <nav class="nav">
+      <div class="nav-sec">Tổng quan</div>
+      <button class="nav-item active" onclick="nav('overview',this)"><span class="nav-icon">📊</span>Tổng quan</button>
+      <button class="nav-item" onclick="nav('devices',this)"><span class="nav-icon">🎛</span>Thiết bị</button>
+      <button class="nav-item" onclick="nav('sensors',this)"><span class="nav-icon">📡</span>Cảm biến</button>
+      <button class="nav-item" onclick="nav('charts',this)"><span class="nav-icon">📈</span>Biểu đồ</button>
+
+      <div class="nav-sec">An ninh & Tự động</div>
+      <button class="nav-item" onclick="nav('security',this)"><span class="nav-icon">🔒</span>An ninh <span class="nav-badge" id="alert-badge" style="display:none">!</span></button>
+      <button class="nav-item" onclick="nav('automation',this)"><span class="nav-icon">🤖</span>Tự động hóa</button>
+
+      <div class="nav-sec">Quản trị</div>
+      <button class="nav-item" onclick="nav('users',this)"><span class="nav-icon">👥</span>Người dùng</button>
+      <button class="nav-item" onclick="nav('logs',this)"><span class="nav-icon">📋</span>Nhật ký</button>
+      <button class="nav-item" onclick="nav('profile',this)"><span class="nav-icon">👤</span>Tài khoản</button>
+    </nav>
+    <div class="sidebar-foot">
+      <div class="user-chip">
+        <div class="ava" id="sb-ava">?</div>
+        <div style="min-width:0">
+          <div style="font-size:12px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" id="sb-name">...</div>
+          <span class="badge badge-purple" style="font-size:9px">admin</span>
+        </div>
+      </div>
+      <button class="btn btn-danger btn-full mt-8" style="font-size:12px;padding:7px" onclick="logout()">🚪 Đăng xuất</button>
+    </div>
+  </aside>
+
+  <!-- ─── Main ────────────────────────────────────────────── -->
+  <div class="main">
+    <div class="topbar">
+      <div>
+        <div class="page-title" id="page-title">Tổng quan</div>
+        <div style="font-size:11px;color:var(--text2)">Smart Home ESP32 Dashboard</div>
+      </div>
+      <div class="flex center gap-12">
+        <div class="flex center gap-6">
+          <div class="dot-pulse dot-green" id="ws-status"></div>
+          <span style="font-size:11px;color:var(--text2)">Live</span>
+        </div>
+        <span style="font-family:var(--font-mono);font-size:12px;color:var(--text2)" id="clock"></span>
+        <button class="btn btn-sm" onclick="refreshAll()">🔄</button>
+      </div>
+    </div>
+
+    <div class="content">
+
+      <!-- ══ OVERVIEW ══════════════════════════════════════ -->
+      <div class="page active" id="page-overview">
+        <div class="stat-grid">
+          <div class="stat-card c-blue">
+            <div class="stat-icon">🌡</div>
+            <div class="stat-label">Nhiệt độ TB</div>
+            <div class="stat-value"><span id="s-temp">--</span><span class="stat-unit">°C</span></div>
+            <div class="stat-sub">Tất cả phòng</div>
+          </div>
+          <div class="stat-card c-green">
+            <div class="stat-icon">💧</div>
+            <div class="stat-label">Độ ẩm TB</div>
+            <div class="stat-value"><span id="s-hum">--</span><span class="stat-unit">%</span></div>
+            <div class="stat-sub">DHT22 sensors</div>
+          </div>
+          <div class="stat-card c-yellow">
+            <div class="stat-icon">💡</div>
+            <div class="stat-label">Thiết bị bật</div>
+            <div class="stat-value"><span id="s-on">--</span><span class="stat-unit" style="font-size:14px"> / <span id="s-total">--</span></span></div>
+            <div class="stat-sub">Tổng thiết bị</div>
+          </div>
+          <div class="stat-card c-purple">
+            <div class="stat-icon">📡</div>
+            <div class="stat-label">ESP32 Signal</div>
+            <div class="stat-value"><span id="s-rssi">-65</span><span class="stat-unit">dBm</span></div>
+            <div class="stat-sub" style="color:var(--green)">● Kết nối tốt</div>
+          </div>
+        </div>
+
+        <div class="section-label">Các phòng</div>
+        <div class="rooms-row mb-16" id="rooms-grid"></div>
+
+        <div class="grid-2">
+          <div>
+            <div class="section-label">Cảm biến — <span id="room-label-sensor" style="color:var(--blue);font-style:normal">Phòng khách</span></div>
+            <div class="sens-grid" id="room-sens"></div>
+          </div>
+          <div>
+            <div class="section-label">Hoạt động gần đây</div>
+            <div class="card" style="padding:10px;max-height:250px;overflow-y:auto">
+              <div id="mini-log"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ══ DEVICES ════════════════════════════════════════ -->
+      <div class="page" id="page-devices">
+        <div id="devices-content"></div>
+      </div>
+
+      <!-- ══ SENSORS ════════════════════════════════════════ -->
+      <div class="page" id="page-sensors">
+        <div class="grid-2" id="all-sensors"></div>
+      </div>
+
+      <!-- ══ CHARTS ═════════════════════════════════════════ -->
+      <div class="page" id="page-charts">
+        <div class="grid-2" style="gap:14px">
+          <div class="chart-card">
+            <div class="chart-header">
+              <div class="chart-title">🌡 Nhiệt độ theo phòng</div>
+              <div class="chart-tabs">
+                <button class="chart-tab active" onclick="switchChart('temp','1h',this)">1h</button>
+                <button class="chart-tab" onclick="switchChart('temp','6h',this)">6h</button>
+                <button class="chart-tab" onclick="switchChart('temp','24h',this)">24h</button>
+              </div>
+            </div>
+            <canvas id="chart-temp" height="160"></canvas>
+          </div>
+          <div class="chart-card">
+            <div class="chart-header">
+              <div class="chart-title">💧 Độ ẩm theo phòng</div>
+              <div class="chart-tabs">
+                <button class="chart-tab active" onclick="switchChart('hum','1h',this)">1h</button>
+                <button class="chart-tab" onclick="switchChart('hum','6h',this)">6h</button>
+                <button class="chart-tab" onclick="switchChart('hum','24h',this)">24h</button>
+              </div>
+            </div>
+            <canvas id="chart-hum" height="160"></canvas>
+          </div>
+          <div class="chart-card">
+            <div class="chart-header">
+              <div class="chart-title">💡 Trạng thái thiết bị (Bật/Tắt)</div>
+            </div>
+            <canvas id="chart-devices" height="160"></canvas>
+          </div>
+          <div class="chart-card">
+            <div class="chart-header">
+              <div class="chart-title">🌿 CO₂ phòng khách</div>
+            </div>
+            <canvas id="chart-co2" height="160"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- ══ SECURITY ═══════════════════════════════════════ -->
+      <div class="page" id="page-security">
+        <div class="grid-2">
+          <div>
+            <div class="section-label">Khóa & Camera</div>
+            <div class="card" id="lock-panel"></div>
+            <div class="section-label mt-16">Thông tin bảo mật</div>
+            <div class="card">
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+                <div class="card-sm"><div style="font-size:10px;color:var(--text2);margin-bottom:3px">Giao thức</div><div class="text-mono" style="font-size:12px;color:var(--green)">HTTPS/TLS 1.3</div></div>
+                <div class="card-sm"><div style="font-size:10px;color:var(--text2);margin-bottom:3px">Xác thực</div><div class="text-mono" style="font-size:12px;color:var(--green)">JWT + bcrypt-12</div></div>
+                <div class="card-sm"><div style="font-size:10px;color:var(--text2);margin-bottom:3px">2FA</div><div class="text-mono" style="font-size:12px;color:var(--cyan)">OTP Gmail SMTP</div></div>
+                <div class="card-sm"><div style="font-size:10px;color:var(--text2);margin-bottom:3px">CAPTCHA</div><div class="text-mono" style="font-size:12px;color:var(--yellow)">Math + reCAPTCHA</div></div>
+                <div class="card-sm"><div style="font-size:10px;color:var(--text2);margin-bottom:3px">Rate Limit</div><div class="text-mono" style="font-size:12px;color:var(--blue)">20 login/15min</div></div>
+                <div class="card-sm"><div style="font-size:10px;color:var(--text2);margin-bottom:3px">OAuth</div><div class="text-mono" style="font-size:12px;color:var(--blue)">Google OAuth2</div></div>
+              </div>
+            </div>
+          </div>
+          <div>
+            <div class="section-label">Nhật ký an ninh</div>
+            <div class="card" style="max-height:460px;overflow-y:auto" id="sec-log"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ══ AUTOMATION ═════════════════════════════════════ -->
+      <div class="page" id="page-automation">
+        <div class="grid-2">
+          <div>
+            <div class="section-label">Quy tắc tự động hóa</div>
+            <div id="rules-list"></div>
+            <button class="btn btn-green mt-12" onclick="showAddRule()">＋ Thêm rule mới</button>
+          </div>
+          <div>
+            <div class="section-label">Thêm rule mới</div>
+            <div class="card" id="add-rule-panel" style="display:none">
+              <div class="form-group mb-12">
+                <label class="form-label">Tên rule</label>
+                <input class="input" id="rule-name" placeholder="VD: Quạt bếp tự động">
+              </div>
+              <div class="form-group mb-12">
+                <label class="form-label">Loại trigger</label>
+                <select class="input" id="rule-trigger-type" onchange="onTriggerTypeChange()">
+                  <option value="sensor">Cảm biến</option>
+                  <option value="time">Lịch trình</option>
+                </select>
+              </div>
+              <div id="sensor-trigger-fields">
+                <div class="grid-2" style="gap:8px;margin-bottom:10px">
+                  <div>
+                    <label class="form-label">Phòng</label>
+                    <select class="input" id="rule-room">
+                      <option value="living">Phòng khách</option>
+                      <option value="bedroom">Phòng ngủ</option>
+                      <option value="kitchen">Phòng bếp</option>
+                      <option value="garden">Sân vườn</option>
+                      <option value="garage">Garage</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="form-label">Cảm biến</label>
+                    <select class="input" id="rule-field">
+                      <option value="temp">Nhiệt độ</option>
+                      <option value="humidity">Độ ẩm</option>
+                      <option value="co2">CO₂</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="grid-2" style="gap:8px;margin-bottom:10px">
+                  <div>
+                    <label class="form-label">Điều kiện</label>
+                    <select class="input" id="rule-op">
+                      <option value=">">&gt; Lớn hơn</option>
+                      <option value="<">&lt; Nhỏ hơn</option>
+                      <option value=">=">&gt;= Lớn hơn hoặc bằng</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="form-label">Giá trị</label>
+                    <input class="input" id="rule-val" type="number" placeholder="35">
+                  </div>
+                </div>
+              </div>
+              <div id="time-trigger-fields" style="display:none">
+                <div class="grid-2" style="gap:8px;margin-bottom:10px">
+                  <div><label class="form-label">Giờ</label><input class="input" id="rule-hour" type="number" min="0" max="23" placeholder="18"></div>
+                  <div><label class="form-label">Phút</label><input class="input" id="rule-minute" type="number" min="0" max="59" placeholder="0"></div>
+                </div>
+              </div>
+              <div class="form-group mb-12">
+                <label class="form-label">Thiết bị thực hiện</label>
+                <select class="input" id="rule-device" style="margin-bottom:8px"></select>
+                <select class="input" id="rule-action">
+                  <option value="true">Bật (ON)</option>
+                  <option value="false">Tắt (OFF)</option>
+                </select>
+              </div>
+              <div class="flex gap-8">
+                <button class="btn btn-primary" style="flex:1" onclick="submitRule()">💾 Lưu rule</button>
+                <button class="btn" onclick="document.getElementById('add-rule-panel').style.display='none'">Hủy</button>
+              </div>
+            </div>
+            <div class="section-label mt-16">Thống kê tự động</div>
+            <div class="card">
+              <div id="auto-stats" style="font-size:13px;color:var(--text2)">Đang tải...</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ══ USERS ══════════════════════════════════════════ -->
+      <div class="page" id="page-users">
+        <div class="card">
+          <div class="section-label">Quản lý người dùng</div>
+          <div style="overflow-x:auto">
+            <table>
+              <thead><tr>
+                <th>Tên</th><th>Email</th><th>Quyền</th>
+                <th>Đăng nhập</th><th>Lần cuối</th><th>Trạng thái</th><th>Hành động</th>
+              </tr></thead>
+              <tbody id="users-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ══ LOGS ═══════════════════════════════════════════ -->
+      <div class="page" id="page-logs">
+        <div class="card">
+          <div class="flex between center mb-16">
+            <div class="section-label" style="margin:0">Nhật ký hoạt động</div>
+            <div class="flex gap-8">
+              <select class="input" style="width:auto;padding:5px 10px;font-size:12px" id="log-filter" onchange="filterLog()">
+                <option value="">Tất cả</option>
+                <option value="LOGIN_SUCCESS">Đăng nhập</option>
+                <option value="LOGIN_FAIL">Sai mật khẩu</option>
+                <option value="TOGGLE">Điều khiển</option>
+                <option value="AUTO_TRIGGER">Tự động</option>
+                <option value="CHANGE_ROLE">Đổi quyền</option>
+              </select>
+              <button class="btn btn-sm" onclick="loadLogs()">🔄</button>
+            </div>
+          </div>
+          <div id="full-log" style="max-height:500px;overflow-y:auto"></div>
+        </div>
+      </div>
+
+      <!-- ══ PROFILE ════════════════════════════════════════ -->
+      <div class="page" id="page-profile">
+        <div class="grid-2" style="align-items:start">
+          <!-- Info card -->
+          <div class="card">
+            <div class="section-label">Thông tin tài khoản</div>
+            <div style="text-align:center;padding:16px 0 20px">
+              <div style="width:64px;height:64px;border-radius:16px;background:linear-gradient(135deg,#1d72e8,#7c3aed);display:flex;align-items:center;justify-content:center;font-size:28px;margin:0 auto 12px;overflow:hidden" id="prof-ava">👤</div>
+              <div style="font-family:var(--font-display);font-size:1.1rem;font-weight:700" id="prof-name">...</div>
+              <div style="font-size:12px;color:var(--text2);margin-top:3px" id="prof-email">...</div>
+              <span class="badge badge-purple mt-8" id="prof-role">admin</span>
+            </div>
+            <div class="profile-section">
+              <div class="field-row"><span class="field-label">Đăng nhập qua</span><span class="field-val" id="prof-provider">...</span></div>
+              <div class="field-row"><span class="field-label">Ngày tạo</span><span class="field-val" id="prof-created">...</span></div>
+              <div class="field-row"><span class="field-label">Đăng nhập cuối</span><span class="field-val" id="prof-lastlogin">...</span></div>
+            </div>
+            <div class="mt-12">
+              <label class="form-label">Cập nhật tên hiển thị</label>
+              <div class="flex gap-8">
+                <input class="input" id="new-name" placeholder="Tên mới">
+                <button class="btn btn-primary btn-sm" onclick="updateName()">Lưu</button>
+              </div>
+            </div>
+          </div>
+          <!-- Change password -->
+          <div class="card">
+            <div class="section-label">Đổi mật khẩu</div>
+            <div id="pw-provider-warn" class="msg-box msg-info" style="margin-bottom:14px;display:none">
+              ℹ️ Tài khoản Google không cần mật khẩu tại đây.
+            </div>
+            <div id="pw-form">
+              <div class="form-group">
+                <label class="form-label">Mật khẩu hiện tại</label>
+                <div class="input-group">
+                  <span class="input-icon">🔒</span>
+                  <input class="input" type="password" id="pw-current" placeholder="••••••••">
+                  <button class="input-toggle" onclick="togglePw('pw-current',this)" type="button">👁</button>
+                </div>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Mật khẩu mới</label>
+                <div class="input-group">
+                  <span class="input-icon">🔑</span>
+                  <input class="input" type="password" id="pw-new" placeholder="Tối thiểu 8 ký tự" oninput="checkPwStrength(this.value)">
+                  <button class="input-toggle" onclick="togglePw('pw-new',this)" type="button">👁</button>
+                </div>
+                <div class="pw-bars" style="display:flex;gap:3px;margin-top:5px">
+                  <div class="pw-bar" id="ppb1"></div><div class="pw-bar" id="ppb2"></div>
+                  <div class="pw-bar" id="ppb3"></div><div class="pw-bar" id="ppb4"></div>
+                </div>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Xác nhận mật khẩu mới</label>
+                <div class="input-group">
+                  <span class="input-icon">🔑</span>
+                  <input class="input" type="password" id="pw-confirm" placeholder="Nhập lại mật khẩu mới">
+                </div>
+              </div>
+              <button class="btn btn-primary btn-full" onclick="changePassword()">🔐 Đổi mật khẩu</button>
+              <div class="msg-box msg-error" id="pw-err" style="margin-top:10px"></div>
+              <div class="msg-box msg-success" id="pw-ok"  style="margin-top:10px"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /content -->
+  </div><!-- /main -->
+</div><!-- /app -->
+
+<script src="/js/utils.js"></script>
+<script>
+// ══ STATE ══════════════════════════════════════════════════════════
+let CU = null, devices = {}, sensors = {}, allLogs = [], allUsers = [];
+let selRoom = 'living';
+const ROOMS = {
+  living:  { name:'Phòng khách', icon:'🛋' },
+  bedroom: { name:'Phòng ngủ',   icon:'🛏' },
+  kitchen: { name:'Phòng bếp',   icon:'🍳' },
+  garden:  { name:'Sân vườn',    icon:'🌿' },
+  garage:  { name:'Garage',      icon:'🚗' }
+};
+
+// Chart instances
+let chartTemp=null, chartHum=null, chartDev=null, chartCo2=null;
+const histTemp={}, histHum={}, histCo2=[];
+const MAX_HIST = 30;
+
+// ══ INIT ═══════════════════════════════════════════════════════════
+async function init() {
+  CU = await checkAuth('admin');
+  if (!CU) return;
+
+  document.getElementById('sb-name').textContent = CU.name;
+  if (CU.avatar) document.getElementById('sb-ava').innerHTML = `<img src="${CU.avatar}">`;
+  else document.getElementById('sb-ava').textContent = CU.name[0].toUpperCase();
+
+  setInterval(() => document.getElementById('clock').textContent = new Date().toLocaleTimeString('vi-VN'), 1000);
+
+  await Promise.all([loadDevices(), loadSensors(), loadLogs()]);
+  renderOverview();
+  renderDevicesPage();
+  renderSensorsPage();
+  renderSecurityPage();
+  initCharts();
+  loadAutomation();
+  new WSManager(onWS);
+}
+
+// ══ DATA ═══════════════════════════════════════════════════════════
+async function loadDevices() {
+  const d = await api('GET','/api/devices'); devices={};
+  d.devices.forEach(x => devices[x.id]=x);
+}
+async function loadSensors() {
+  const d = await api('GET','/api/devices/sensors'); sensors=d.sensors;
+  Object.keys(ROOMS).forEach(r => {
+    if (!histTemp[r]) histTemp[r]=[];
+    if (!histHum[r])  histHum[r]=[];
+    if (sensors[r]) {
+      histTemp[r].push(sensors[r].temp);
+      histHum[r].push(sensors[r].humidity);
+      if (histTemp[r].length>MAX_HIST) histTemp[r].shift();
+      if (histHum[r].length>MAX_HIST)  histHum[r].shift();
+    }
+  });
+  if (sensors.living?.co2) {
+    histCo2.push(sensors.living.co2);
+    if (histCo2.length>MAX_HIST) histCo2.shift();
+  }
+}
+async function loadLogs() {
+  const d = await api('GET','/api/devices/log?limit=50'); allLogs=d.log;
+  renderLog(allLogs.slice(0,10), 'mini-log');
+  renderLog(allLogs, 'full-log');
+  renderSecLog();
+}
+
+async function refreshAll() {
+  await Promise.all([loadDevices(), loadSensors(), loadLogs()]);
+  renderOverview(); renderDevicesPage(); renderSensorsPage(); renderSecurityPage();
+  updateCharts(); toast('Đã làm mới','success');
+}
+
+// ══ WEBSOCKET ══════════════════════════════════════════════════════
+function onWS(msg) {
+  if (msg.type==='INIT') {
+    msg.devices.forEach(d=>devices[d.id]=d);
+    sensors=msg.sensors; updateStats(); renderRooms();
+  }
+  if (msg.type==='DEVICE_UPDATE') {
+    const d=msg.device; devices[d.id]={...devices[d.id],...d};
+    updateStats(); renderDevicesPage();
+    if (msg.log) prependLog(msg.log);
+    if (msg.automation) toast(`🤖 ${msg.automation}`, 'info');
+  }
+  if (msg.type==='SENSOR_UPDATE') {
+    sensors=msg.sensors;
+    updateStats(); updateRoomSens(); updateSensorsPage(); updateCharts();
+    // Push history
+    Object.keys(ROOMS).forEach(r => {
+      if (!sensors[r]) return;
+      histTemp[r]=histTemp[r]||[]; histTemp[r].push(sensors[r].temp); if(histTemp[r].length>MAX_HIST) histTemp[r].shift();
+      histHum[r]=histHum[r]||[];   histHum[r].push(sensors[r].humidity); if(histHum[r].length>MAX_HIST) histHum[r].shift();
+    });
+    if (sensors.living?.co2) { histCo2.push(sensors.living.co2); if(histCo2.length>MAX_HIST) histCo2.shift(); }
+  }
+}
+
+// ══ OVERVIEW ═══════════════════════════════════════════════════════
+function renderOverview() { updateStats(); renderRooms(); updateRoomSens(); }
+
+function updateStats() {
+  const rooms=Object.values(sensors);
+  const avgT = rooms.reduce((s,r)=>s+r.temp,0)/rooms.length;
+  const avgH = rooms.reduce((s,r)=>s+r.humidity,0)/rooms.length;
+  const devArr=Object.values(devices);
+  document.getElementById('s-temp').textContent = avgT.toFixed(1);
+  document.getElementById('s-hum').textContent  = Math.round(avgH);
+  document.getElementById('s-on').textContent   = devArr.filter(d=>d.state).length;
+  document.getElementById('s-total').textContent= devArr.length;
+  document.getElementById('s-rssi').textContent = -60-Math.floor(Math.random()*10);
+}
+
+function renderRooms() {
+  const g=document.getElementById('rooms-grid'); if(!g) return; g.innerHTML='';
+  Object.entries(ROOMS).forEach(([k,m]) => {
+    const s=sensors[k]||{}; const rd=Object.values(devices).filter(d=>d.room===k);
+    const on=rd.filter(d=>d.state).length;
+    const tc=s.temp>35?'var(--red)':s.temp>30?'var(--yellow)':'var(--cyan)';
+    const c=document.createElement('div');
+    c.className=`room-card ${k===selRoom?'active':''}`;
+    c.id=`rc-${k}`;
+    c.innerHTML=`<div class="room-icon">${m.icon}</div><div class="room-name">${m.name}</div>
+      <div class="room-temp" style="color:${tc}">${s.temp??'--'}°</div>
+      <div class="room-hum">💧 ${s.humidity??'--'}%</div>
+      <div class="room-cnt">${rd.length} thiết bị <span class="on-pill">${on} bật</span></div>`;
+    c.onclick=()=>selRoom=k, c.onclick=()=>{selRoom=k;
+      document.querySelectorAll('.room-card').forEach(x=>x.classList.remove('active'));
+      c.classList.add('active'); updateRoomSens();
+      document.getElementById('room-label-sensor').textContent=m.name;};
+    g.appendChild(c);
+  });
+}
+
+function updateRoomSens() {
+  const el=document.getElementById('room-sens'); if(!el) return;
+  const s=sensors[selRoom]||{};
+  const entries=[
+    {l:'🌡 Nhiệt độ', v:s.temp+'°C',     c:'var(--cyan)',   p:(s.temp/50)*100},
+    {l:'💧 Độ ẩm',    v:s.humidity+'%',   c:'var(--blue)',   p:s.humidity},
+    {l:'💡 Ánh sáng', v:(s.light??s.uv??0)+(s.uv?' UV':' lx'), c:'var(--yellow)', p:Math.min(100,(s.light??s.uv??0)/1000*100)},
+    ...(s.co2  ?[{l:'🌿 CO₂',      v:s.co2+'ppm',  c:'var(--purple)', p:Math.min(100,s.co2/1500*100)}]:[]),
+    ...(s.soil ?[{l:'🌱 Đất',       v:s.soil+'%',   c:'var(--green)',  p:s.soil}]:[]),
+    ...(s.uv   ?[]:[]  ),
+  ];
+  el.innerHTML=entries.map(e=>`<div class="sens-tile">
+    <div class="sens-label">${e.l}</div>
+    <div class="sens-val" style="color:${e.c}">${e.v}</div>
+    <div class="sens-bar"><div class="sens-fill" style="width:${(e.p||0).toFixed(0)}%;background:${e.c}"></div></div>
+  </div>`).join('');
+}
+
+// ══ DEVICES ════════════════════════════════════════════════════════
+function renderDevicesPage() {
+  const el=document.getElementById('devices-content'); if(!el) return;
+  let html='';
+  const groups={...ROOMS, security:{name:'An ninh',icon:'🔒'}};
+  Object.entries(groups).forEach(([k,m])=>{
+    const rd=Object.values(devices).filter(d=>d.room===k);
+    if(!rd.length) return;
+    html+=`<div class="section-label">${m.icon} ${m.name}</div><div class="dev-panel mb-16">`;
+    html+=rd.map(d=>buildTile(d)).join('');
+    html+='</div>';
+  });
+  el.innerHTML=html;
+}
+
+function buildTile(d) {
+  const on=d.state;
+  let extra='';
+  if(d.type==='ac')    extra=`<div class="ac-ctrl"><button class="ac-btn" onclick="event.stopPropagation();ctrl('${d.id}','temp',${(d.temp||26)-1})">−</button><div class="ac-temp">${d.temp||26}°C</div><button class="ac-btn" onclick="event.stopPropagation();ctrl('${d.id}','temp',${(d.temp||26)+1})">+</button></div>`;
+  if(d.type==='light'&&on) extra=`<div class="mini-slider-wrap"><div class="mini-slider"><div class="mini-fill" style="width:${d.brightness||80}%;background:var(--yellow)"></div></div><div style="font-size:10px;color:var(--text3);margin-top:4px">${d.brightness||80}%</div></div>`;
+  if(d.type==='fan'&&on)   extra=`<div class="mini-slider-wrap"><div class="mini-slider"><div class="mini-fill" style="width:${((d.speed||1)/3)*100}%;background:var(--cyan)"></div></div><div style="font-size:10px;color:var(--text3);margin-top:4px">Tốc độ ${d.speed||1}/3</div></div>`;
+  return `<div class="dev-tile ${on?'on':''}" id="dt-${d.id}" onclick="toggleDev('${d.id}')">
+    <div class="dev-tile-tog"><label class="toggle-wrap" onclick="event.stopPropagation()">
+      <input type="checkbox" ${on?'checked':''} onchange="toggleDev('${d.id}')"><div class="toggle-track"></div>
+    </label></div>
+    <span class="dev-tile-ico">${d.icon}</span>
+    <div class="dev-tile-name">${d.name}</div>
+    <div class="dev-tile-meta">${on?'<span style="color:var(--green)">● Bật</span>':'<span style="color:var(--text3)">● Tắt</span>'}</div>
+    ${extra}
+  </div>`;
+}
+
+async function toggleDev(id) {
+  try {
+    const r=await api('POST','/api/devices/toggle',{id});
+    devices[id]=r.device; renderDevicesPage(); updateStats();
+    if(r.log) prependLog(r.log);
+    toast(`${r.device.name}: ${r.device.state?'BẬT ✅':'TẮT'}`, r.device.state?'success':'info');
+  } catch(e){ toast(e.message,'error'); }
+}
+async function ctrl(id,key,value) {
+  try { const r=await api('POST','/api/devices/control',{id,key,value}); devices[id]=r.device; renderDevicesPage(); }
+  catch(e){ toast(e.message,'error'); }
+}
+
+// ══ SENSORS ════════════════════════════════════════════════════════
+function renderSensorsPage() { updateSensorsPage(); }
+function updateSensorsPage() {
+  const el=document.getElementById('all-sensors'); if(!el) return;
+  el.innerHTML=Object.entries(ROOMS).map(([k,m])=>{
+    const s=sensors[k]||{};
+    const tc=s.temp>35?'var(--red)':s.temp>30?'var(--yellow)':'var(--cyan)';
+    const fields=[
+      {l:'🌡 Nhiệt độ',v:s.temp+'°C',c:tc,p:(s.temp/50)*100},
+      {l:'💧 Độ ẩm',v:s.humidity+'%',c:'var(--blue)',p:s.humidity},
+      {l:'💡 Ánh sáng',v:(s.light??0)+' lx',c:'var(--yellow)',p:Math.min(100,(s.light??0)/1000*100)},
+      ...(s.co2 ?[{l:'🌿 CO₂',v:s.co2+'ppm',c:'var(--purple)',p:Math.min(100,s.co2/1500*100)}]:[]),
+      ...(s.soil?[{l:'🌱 Đất',v:s.soil+'%',c:'var(--green)',p:s.soil}]:[]),
+      ...(s.uv  ?[{l:'☀️ UV',v:s.uv+' idx',c:'var(--orange)',p:(s.uv/11)*100}]:[]),
+    ];
+    return `<div class="card"><div class="section-label">${m.icon} ${m.name}</div>
+      <div class="sens-grid">${fields.map(f=>`<div class="sens-tile">
+        <div class="sens-label">${f.l}</div>
+        <div class="sens-val" style="color:${f.c}">${f.v}</div>
+        <div class="sens-bar"><div class="sens-fill" style="width:${(f.p||0).toFixed(0)}%;background:${f.c}"></div></div>
+      </div>`).join('')}</div></div>`;
+  }).join('');
+}
+
+// ══ CHARTS ═════════════════════════════════════════════════════════
+const ROOM_COLORS=['#4d9ef7','#34d399','#f97316','#a78bfa','#fbbf24'];
+const LABELS30 = Array.from({length:MAX_HIST},(_,i)=>`-${MAX_HIST-i}s`);
+
+function chartOpts(yLabel) {
+  return {
+    responsive:true, animation:{duration:400},
+    plugins:{ legend:{ labels:{ color:'#8b949e', font:{size:11}, boxWidth:12, padding:10 } } },
+    scales:{
+      x:{ ticks:{color:'#4f6380',font:{size:10}}, grid:{color:'rgba(255,255,255,.04)'} },
+      y:{ ticks:{color:'#4f6380',font:{size:10}}, grid:{color:'rgba(255,255,255,.04)'},
+          title:{display:true, text:yLabel, color:'#4f6380', font:{size:10}} }
+    }
+  };
+}
+
+function makeDatasets(histObj, alpha=0.7) {
+  return Object.entries(ROOMS).map(([k,m],i)=>({
+    label: m.name,
+    data: histTemp[k]||Array(MAX_HIST).fill(null),
+    borderColor: ROOM_COLORS[i],
+    backgroundColor: ROOM_COLORS[i].replace(')',`,${alpha})`).replace('rgb','rgba'),
+    tension: 0.4, borderWidth: 1.5, pointRadius: 0, fill: false
+  }));
+}
+
+function initCharts() {
+  const commonLabels = LABELS30;
+
+  chartTemp = new Chart(document.getElementById('chart-temp'), {
+    type:'line',
+    data:{ labels:commonLabels, datasets: Object.entries(ROOMS).map(([k,m],i)=>({
+      label:m.name, data:histTemp[k]||[], borderColor:ROOM_COLORS[i],
+      tension:.4, borderWidth:1.5, pointRadius:0, fill:false
+    }))},
+    options: chartOpts('°C')
+  });
+
+  chartHum = new Chart(document.getElementById('chart-hum'), {
+    type:'line',
+    data:{ labels:commonLabels, datasets: Object.entries(ROOMS).map(([k,m],i)=>({
+      label:m.name, data:histHum[k]||[], borderColor:ROOM_COLORS[i],
+      tension:.4, borderWidth:1.5, pointRadius:0, fill:false
+    }))},
+    options: chartOpts('%')
+  });
+
+  const devArr=Object.values(devices);
+  chartDev = new Chart(document.getElementById('chart-devices'), {
+    type:'doughnut',
+    data:{ labels:['Đang bật','Đang tắt'],
+      datasets:[{ data:[devArr.filter(d=>d.state).length, devArr.filter(d=>!d.state).length],
+        backgroundColor:['rgba(52,211,153,.7)','rgba(30,41,59,.8)'],
+        borderColor:['#34d399','#1e293b'], borderWidth:2 }]},
+    options:{ responsive:true, animation:{duration:400},
+      plugins:{ legend:{ labels:{ color:'#8b949e', font:{size:11} } } } }
+  });
+
+  chartCo2 = new Chart(document.getElementById('chart-co2'), {
+    type:'line',
+    data:{ labels:commonLabels, datasets:[{
+      label:'CO₂ (ppm)', data:histCo2,
+      borderColor:'#a78bfa', backgroundColor:'rgba(167,139,250,.1)',
+      tension:.4, borderWidth:1.5, pointRadius:0, fill:true
+    }]},
+    options: chartOpts('ppm')
+  });
+}
+
+function updateCharts() {
+  if (!chartTemp) return;
+  Object.entries(ROOMS).forEach(([k],i) => {
+    if(chartTemp.data.datasets[i]) chartTemp.data.datasets[i].data = [...(histTemp[k]||[])];
+    if(chartHum.data.datasets[i])  chartHum.data.datasets[i].data  = [...(histHum[k]||[])];
+  });
+  chartTemp.update('none'); chartHum.update('none');
+  if (chartCo2) { chartCo2.data.datasets[0].data=[...histCo2]; chartCo2.update('none'); }
+  const devArr=Object.values(devices);
+  if (chartDev) {
+    chartDev.data.datasets[0].data=[devArr.filter(d=>d.state).length,devArr.filter(d=>!d.state).length];
+    chartDev.update('none');
+  }
+}
+
+function switchChart(type, range, btn) {
+  btn.closest('.chart-tabs').querySelectorAll('.chart-tab').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+// ══ SECURITY ═══════════════════════════════════════════════════════
+function renderSecurityPage() {
+  const lp=document.getElementById('lock-panel'); if(!lp) return;
+  const sec=Object.values(devices).filter(d=>['lock','door','camera'].includes(d.type));
+  lp.innerHTML=sec.map(d=>`
+    <div class="flex between center" style="padding:10px 0;border-bottom:1px solid var(--border);">
+      <div class="flex center gap-10">
+        <span style="font-size:20px">${d.icon}</span>
+        <div><div style="font-size:13px;font-weight:500">${d.name}</div>
+        <div class="text-xs ${d.state?'text-green':'text-muted'}">${d.state?'● Bật / Mở':'● Tắt / Khóa'}</div></div>
+      </div>
+      <label class="toggle-wrap"><input type="checkbox" ${d.state?'checked':''} onchange="toggleDev('${d.id}')"><div class="toggle-track"></div></label>
+    </div>`).join('');
+  renderSecLog();
+}
+
+function renderSecLog() {
+  const el=document.getElementById('sec-log'); if(!el) return;
+  const secLogs=allLogs.filter(l=>['LOGIN_SUCCESS','LOGIN_FAIL','CHANGE_ROLE','REGISTER','OTP_SENT','CHANGE_PASSWORD','RESET_PASSWORD'].includes(l.action));
+  el.innerHTML=secLogs.map(l=>logHTML(l)).join('') || '<div style="padding:12px;color:var(--text3);font-size:13px">Chưa có log an ninh</div>';
+}
+
+// ══ AUTOMATION ═════════════════════════════════════════════════════
+let rules=[];
+async function loadAutomation() {
+  try {
+    const d=await api('GET','/api/automation'); rules=d.rules; renderRules();
+    fillDeviceSelect();
+  } catch {}
+}
+
+function renderRules() {
+  const el=document.getElementById('rules-list'); if(!el) return;
+  const icons={sensor:'📡',time:'⏰'};
+  el.innerHTML=rules.map(r=>{
+    const tr=r.trigger; const ac=r.action;
+    const trigDesc=tr.type==='sensor'
+      ? `Khi ${tr.field} (${ROOMS[tr.room]?.name}) ${tr.op} ${tr.value}`
+      : `Lúc ${String(tr.hour).padStart(2,'0')}:${String(tr.minute).padStart(2,'0')}`;
+    const devName=devices[ac.deviceId]?.name||ac.deviceId;
+    return `<div class="rule-item ${r.enabled?'on':''}">
+      <div class="rule-icon">${icons[tr.type]||'⚙️'}</div>
+      <div class="rule-info">
+        <div class="rule-name">${r.name}</div>
+        <div class="rule-desc">${trigDesc} → ${devName} ${ac.state?'BẬT':'TẮT'}</div>
+        <div class="rule-meta">Kích hoạt: ${r.triggerCount} lần${r.lastTriggered?' · '+timeAgo(r.lastTriggered):''}</div>
+      </div>
+      <div class="flex gap-6" style="flex-shrink:0">
+        <label class="toggle-wrap"><input type="checkbox" ${r.enabled?'checked':''} onchange="toggleRule('${r.id}',this.checked)"><div class="toggle-track"></div></label>
+        <button class="btn btn-danger btn-icon btn-sm" onclick="deleteRule('${r.id}')" title="Xóa">🗑</button>
+      </div>
+    </div>`;
+  }).join('');
+  // Stats
+  const statsEl=document.getElementById('auto-stats');
+  if(statsEl) statsEl.innerHTML=`
+    <div class="flex between" style="margin-bottom:6px"><span>Tổng rules:</span><strong>${rules.length}</strong></div>
+    <div class="flex between" style="margin-bottom:6px"><span>Đang bật:</span><strong style="color:var(--green)">${rules.filter(r=>r.enabled).length}</strong></div>
+    <div class="flex between"><span>Tổng kích hoạt:</span><strong style="color:var(--blue)">${rules.reduce((s,r)=>s+r.triggerCount,0)}</strong></div>`;
+}
+
+function fillDeviceSelect() {
+  const sel=document.getElementById('rule-device'); if(!sel) return;
+  sel.innerHTML=Object.values(devices).map(d=>`<option value="${d.id}">${d.name}</option>`).join('');
+}
+
+async function toggleRule(id, enabled) {
+  try { await api('PATCH',`/api/automation/${id}/toggle`,{enabled}); await loadAutomation(); }
+  catch(e){ toast(e.message,'error'); }
+}
+async function deleteRule(id) {
+  if (!confirm('Xóa rule này?')) return;
+  try { await api('DELETE',`/api/automation/${id}`); await loadAutomation(); toast('Đã xóa rule','success'); }
+  catch(e){ toast(e.message,'error'); }
+}
+
+function showAddRule() {
+  document.getElementById('add-rule-panel').style.display='block';
+  fillDeviceSelect();
+}
+function onTriggerTypeChange() {
+  const t=document.getElementById('rule-trigger-type').value;
+  document.getElementById('sensor-trigger-fields').style.display=t==='sensor'?'':'none';
+  document.getElementById('time-trigger-fields').style.display=t==='time'?'':'none';
+}
+async function submitRule() {
+  const name=document.getElementById('rule-name').value.trim();
+  const ttype=document.getElementById('rule-trigger-type').value;
+  const devId=document.getElementById('rule-device').value;
+  const act=document.getElementById('rule-action').value==='true';
+  if(!name||!devId){ toast('Vui lòng điền tên và chọn thiết bị','error'); return; }
+  let trigger;
+  if(ttype==='sensor') trigger={type:'sensor',room:document.getElementById('rule-room').value,field:document.getElementById('rule-field').value,op:document.getElementById('rule-op').value,value:+document.getElementById('rule-val').value};
+  else trigger={type:'time',hour:+document.getElementById('rule-hour').value,minute:+document.getElementById('rule-minute').value};
+  try {
+    await api('POST','/api/automation',{name,enabled:true,trigger,action:{deviceId:devId,state:act}});
+    await loadAutomation(); document.getElementById('add-rule-panel').style.display='none';
+    toast('Đã thêm rule mới','success');
+  } catch(e){ toast(e.message,'error'); }
+}
+
+// ══ USERS ══════════════════════════════════════════════════════════
+async function loadUsersPage() {
+  try {
+    const d=await api('GET','/api/devices/users'); allUsers=d.users;
+    const tbody=document.getElementById('users-tbody'); if(!tbody) return;
+    tbody.innerHTML=allUsers.map(u=>`<tr>
+      <td><div class="flex center gap-8">
+        <div class="ava" style="width:26px;height:26px;font-size:11px">${u.avatar?`<img src="${u.avatar}">`:u.name[0]}</div>${u.name}
+      </div></td>
+      <td>${u.email}</td>
+      <td><span class="badge ${u.role==='admin'?'badge-purple':'badge-blue'}">${u.role}</span></td>
+      <td><span class="badge ${u.provider==='google'?'badge-yellow':'badge-green'}">${u.provider}</span></td>
+      <td class="text-mono text-sm">${u.lastLogin?timeAgo(u.lastLogin):'Chưa đăng nhập'}</td>
+      <td><span class="badge ${u.active?'badge-green':'badge-red'}">${u.active?'Hoạt động':'Khóa'}</span></td>
+      <td>
+        <button class="btn btn-sm" onclick="changeRole('${u.id}','${u.role==='admin'?'user':'admin'}')">
+          ${u.role==='admin'?'⬇ Hạ quyền':'⬆ Cấp admin'}
+        </button>
+      </td>
+    </tr>`).join('');
+  } catch(e){ toast(e.message,'error'); }
+}
+async function changeRole(id, role) {
+  try { await api('PATCH',`/api/devices/users/${id}/role`,{role}); await loadUsersPage(); toast('Đã đổi quyền','success'); }
+  catch(e){ toast(e.message,'error'); }
+}
+
+// ══ LOGS ═══════════════════════════════════════════════════════════
+function renderLog(logs, containerId) {
+  const el=document.getElementById(containerId); if(!el) return;
+  el.innerHTML=logs.map(l=>logHTML(l)).join('')||'<div style="padding:12px;color:var(--text3);font-size:13px">Chưa có log</div>';
+}
+function prependLog(l) {
+  allLogs.unshift(l); if(allLogs.length>50) allLogs.pop();
+  const mini=document.getElementById('mini-log');
+  if(mini) mini.insertAdjacentHTML('afterbegin',logHTML(l));
+}
+function logHTML(l) {
+  const c={LOGIN_SUCCESS:'var(--green)',LOGIN_FAIL:'var(--red)',TOGGLE:'var(--cyan)',
+    CONTROL:'var(--yellow)',CHANGE_ROLE:'var(--purple)',OTP_SENT:'var(--blue)',
+    REGISTER:'var(--blue)',AUTO_TRIGGER:'var(--orange)',CHANGE_PASSWORD:'var(--purple)',
+    RESET_PASSWORD:'var(--orange)'}[l.action]||'var(--text3)';
+  return `<div class="log-item">
+    <div class="log-dot" style="background:${c}"></div>
+    <div class="log-time">${formatTime(l.time)}</div>
+    <div class="log-msg"><span class="log-user">${l.user}</span> — ${l.action}:
+      <strong>${l.device}</strong>
+      ${l.value?`<span class="badge badge-blue" style="margin-left:4px;font-size:10px">${l.value}</span>`:''}
+    </div>
+  </div>`;
+}
+function filterLog() {
+  const f=document.getElementById('log-filter').value;
+  renderLog(f?allLogs.filter(l=>l.action===f):allLogs,'full-log');
+}
+
+// ══ PROFILE ════════════════════════════════════════════════════════
+function loadProfile() {
+  if(!CU) return;
+  document.getElementById('prof-name').textContent    = CU.name;
+  document.getElementById('prof-email').textContent   = CU.email;
+  document.getElementById('prof-role').textContent    = CU.role;
+  document.getElementById('prof-provider').textContent= CU.provider||'local';
+  if(CU.avatar) document.getElementById('prof-ava').innerHTML=`<img src="${CU.avatar}" style="width:100%;height:100%;object-fit:cover;border-radius:16px">`;
+  else document.getElementById('prof-ava').textContent=CU.name[0].toUpperCase();
+
+  if(CU.provider==='google') {
+    document.getElementById('pw-provider-warn').style.display='block';
+    document.getElementById('pw-form').style.opacity='.4';
+    document.getElementById('pw-form').style.pointerEvents='none';
+  }
+
+  api('GET','/api/profile').then(d=>{
+    const u=d.user;
+    document.getElementById('prof-created').textContent  = new Date(u.createdAt).toLocaleDateString('vi-VN');
+    document.getElementById('prof-lastlogin').textContent= u.lastLogin?timeAgo(u.lastLogin):'Chưa từng';
+    document.getElementById('new-name').value=u.name;
+  }).catch(()=>{});
+}
+
+async function updateName() {
+  const name=document.getElementById('new-name').value.trim();
+  try {
+    await api('PATCH','/api/profile/name',{name});
+    CU.name=name; document.getElementById('prof-name').textContent=name;
+    document.getElementById('sb-name').textContent=name;
+    toast('Đã cập nhật tên ✅','success');
+  } catch(e){ toast(e.message,'error'); }
+}
+
+async function changePassword() {
+  const cur=document.getElementById('pw-current').value;
+  const nw =document.getElementById('pw-new').value;
+  const cf =document.getElementById('pw-confirm').value;
+  const err=document.getElementById('pw-err');
+  const ok =document.getElementById('pw-ok');
+  err.style.display='none'; ok.style.display='none';
+  if(!cur||!nw||!cf){ err.textContent='❌ Vui lòng điền đầy đủ'; err.style.display='block'; return; }
+  if(nw!==cf){ err.textContent='❌ Mật khẩu mới không khớp'; err.style.display='block'; return; }
+  try {
+    const d=await api('POST','/api/profile/change-password',{currentPassword:cur,newPassword:nw});
+    ok.textContent='✅ '+d.message; ok.style.display='block';
+    ['pw-current','pw-new','pw-confirm'].forEach(id=>document.getElementById(id).value='');
+    toast('Đổi mật khẩu thành công!','success');
+    setTimeout(logout, 3000);
+  } catch(e){ err.textContent='❌ '+e.message; err.style.display='block'; }
+}
+
+function checkPwStrength(pw) {
+  let s=0;
+  if(pw.length>=8) s++; if(/[A-Z]/.test(pw)) s++; if(/[0-9]/.test(pw)) s++; if(/[^A-Za-z0-9]/.test(pw)) s++;
+  const c=['','#f43f5e','#f97316','#fbbf24','#34d399'];
+  for(let i=1;i<=4;i++) document.getElementById(`ppb${i}`).style.background=i<=s?c[s]:'var(--bg4)';
+}
+
+// ══ NAVIGATION ═════════════════════════════════════════════════════
+const TITLES={overview:'Tổng quan',devices:'Thiết bị',sensors:'Cảm biến',charts:'Biểu đồ',
+  security:'An ninh',automation:'Tự động hóa',users:'Người dùng',logs:'Nhật ký',profile:'Tài khoản'};
+
+function nav(name, btn) {
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.getElementById('page-'+name)?.classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(b=>b.classList.remove('active'));
+  btn?.classList.add('active');
+  document.getElementById('page-title').textContent=TITLES[name]||name;
+  if(name==='users')      loadUsersPage();
+  if(name==='logs')       loadLogs();
+  if(name==='profile')    loadProfile();
+  if(name==='automation') loadAutomation();
+  if(name==='charts')     updateCharts();
+}
+
+function togglePw(id,btn) {
+  const el=document.getElementById(id);
+  el.type=el.type==='password'?'text':'password';
+  btn.textContent=el.type==='password'?'👁':'🙈';
+}
+
+init();
+</script>
+</body>
+</html>
